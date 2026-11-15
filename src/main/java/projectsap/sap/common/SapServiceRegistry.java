@@ -111,7 +111,7 @@ public class SapServiceRegistry {
         registerStatic(new ServiceDescriptor(
                 SERVICE_PRODUCTS,
                 "SAP Subscription Billing - Products",
-                "https://sandbox.api.sap.com/subscriptionbilling/api/product/v1/products",
+                "https://sandbox.api.sap.com/subscriptionbilling/api/product-service/v1/products?pageSize=100&pageNumber=0",
                 "projectsap.sap.product.model.Product",
                 "Product master catalog, pricing schemes, and commercialization terms"
         ));
