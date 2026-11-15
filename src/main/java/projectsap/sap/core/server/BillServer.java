@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import projectsap.sap.core.client.SapApiClient;
 import projectsap.sap.core.db.DatabaseManager;
 import projectsap.sap.common.GenericSapParser;
+import projectsap.sap.common.SapAutoServiceManager;
 import projectsap.sap.common.SapServiceRegistry;
 
 import java.io.*;
@@ -129,27 +130,41 @@ public class BillServer {
                     serviceName = serviceParam.trim();
                 }
 
-                System.out.println("[Sync] Syncing service '" + serviceName + "' from SAP API via Apache HttpClient...");
+                serviceName = SapServiceRegistry.canonicalize(serviceName);
+                var desc = SapServiceRegistry.getDescriptor(serviceName);
+                if (desc == null) {
+                    sendJson(exchange, 400, "{\"error\":\"Unknown service '" + escapeJson(serviceName) + "'. Only the 7 configured SAP Subscription Billing services are supported.\"}");
+                    return;
+                }
+
+                String endpoint = desc.getDefaultEndpoint();
+                LOGGER.info("[Sync] Processing sync for static service '{}' ({}) from: {}", desc.getServiceId(), desc.getDisplayName(), endpoint);
                 String json;
                 int count;
 
-                if ("bills".equalsIgnoreCase(serviceName) || "bill".equalsIgnoreCase(serviceName)) {
-                    json = SapApiClient.fetchBillsFromSAP();
-                    count = DatabaseManager.saveBills(json);
-                } else {
-                    var desc = SapServiceRegistry.getDescriptor(serviceName);
-                    String endpoint = desc != null ? desc.getDefaultEndpoint() : null;
-                    if (endpoint == null) {
-                        sendJson(exchange, 400, "{\"error\":\"Unknown or unregistered service: " + escapeJson(serviceName) + "\"}");
-                        return;
+                // Flow: if hardcoded POJO exists, skip auto-conversion and use directly; otherwise auto-generate POJOs
+                if (desc.hasHardcodedPojo()) {
+                    LOGGER.info("[Sync] Hardcoded POJO exists for '{}' ({}). Deserializing directly without auto-conversion.",
+                            desc.getServiceId(), desc.getPojoClassName());
+                    if ("bills".equalsIgnoreCase(desc.getServiceId())) {
+                        json = SapApiClient.fetchBillsFromSAP();
+                        count = DatabaseManager.saveBills(json);
+                    } else {
+                        json = SapApiClient.fetchFromUrl(endpoint);
+                        Class<?> pojoClass = desc.getPojoClass();
+                        GenericSapParser.parseList(json, pojoClass);
+                        count = DatabaseManager.saveServiceData(desc.getServiceId(), json);
                     }
-                    json = SapApiClient.fetchFromUrl(endpoint);
-                    count = DatabaseManager.saveServiceData(serviceName, json);
+                } else {
+                    LOGGER.info("[Sync] Hardcoded POJO does NOT exist for '{}'. Automatically generating POJO from API response...",
+                            desc.getServiceId());
+                    SapAutoServiceManager.setupService(desc.getServiceId(), endpoint);
+                    count = (int) DatabaseManager.getServiceCount(desc.getServiceId());
                 }
 
-                String tableName = DatabaseManager.resolveTableName(serviceName);
+                String tableName = DatabaseManager.resolveTableName(desc.getServiceId());
                 sendJson(exchange, 200,
-                    "{\"success\":true,\"service\":\"" + escapeJson(serviceName) + "\",\"table\":\"" + escapeJson(tableName) + "\",\"message\":\"Successfully synced " + count + " records via Auto POJO & Dynamic Database Persistence\",\"count\":" + count + "}");
+                    "{\"success\":true,\"service\":\"" + escapeJson(desc.getServiceId()) + "\",\"table\":\"" + escapeJson(tableName) + "\",\"hasHardcodedPojo\":" + desc.hasHardcodedPojo() + ",\"message\":\"Successfully processed " + count + " records for " + escapeJson(desc.getDisplayName()) + "\",\"count\":" + count + "}");
             } catch (Exception e) {
                 LOGGER.error("Error syncing SAP service: {}", e.getMessage(), e);
                 DatabaseManager.logFetchError(e.getMessage());
@@ -174,6 +189,7 @@ public class BillServer {
                     }
                 }
 
+                serviceName = SapServiceRegistry.canonicalize(serviceName);
                 String json = DatabaseManager.getServiceData(serviceName);
                 sendJson(exchange, 200, json);
             } catch (Exception e) {
@@ -207,12 +223,13 @@ public class BillServer {
 
                 if ("GET".equals(method)) {
                     List<Map<String, Object>> serviceList = new ArrayList<>();
-                    for (SapServiceRegistry.ServiceDescriptor<?> desc : SapServiceRegistry.getAllDescriptors().values()) {
+                    for (SapServiceRegistry.ServiceDescriptor desc : SapServiceRegistry.getAllDescriptors().values()) {
                         Map<String, Object> item = new HashMap<>();
                         item.put("serviceId", desc.getServiceId());
                         item.put("displayName", desc.getDisplayName());
                         item.put("defaultEndpoint", desc.getDefaultEndpoint());
-                        item.put("pojoClass", desc.getPojoClass().getName());
+                        item.put("pojoClass", desc.getPojoClassName());
+                        item.put("hasHardcodedPojo", desc.hasHardcodedPojo());
                         item.put("description", desc.getDescription());
                         item.put("tableName", DatabaseManager.resolveTableName(desc.getServiceId()));
                         item.put("recordCount", DatabaseManager.getServiceCount(desc.getServiceId()));
@@ -223,84 +240,12 @@ public class BillServer {
                 }
 
                 if ("POST".equals(method)) {
-                    var mapper = GenericSapParser.getMapper();
-                    var root = mapper.readTree(exchange.getRequestBody());
-                    String serviceId = root.has("serviceId") ? root.get("serviceId").asText().trim() : null;
-                    if (serviceId == null || serviceId.isEmpty()) {
-                        if (root.has("serviceName")) {
-                            serviceId = root.get("serviceName").asText().trim();
-                        }
-                    }
-                    if (serviceId == null || serviceId.isEmpty()) {
-                        sendJson(exchange, 400, "{\"success\":false,\"error\":\"Field 'serviceId' is required\"}");
-                        return;
-                    }
-                    serviceId = serviceId.toLowerCase().replaceAll("[^a-z0-9_]", "_");
-
-                    String displayName = root.has("displayName") ? root.get("displayName").asText().trim() : "SAP - " + serviceId;
-                    String endpoint = root.has("endpoint") ? root.get("endpoint").asText().trim() : (root.has("serviceUrl") ? root.get("serviceUrl").asText().trim() : null);
-                    if (endpoint == null || endpoint.isEmpty()) {
-                        sendJson(exchange, 400, "{\"success\":false,\"error\":\"Field 'endpoint' or 'serviceUrl' is required\"}");
-                        return;
-                    }
-                    String description = root.has("description") ? root.get("description").asText().trim() : "Dynamically registered SAP service";
-                    boolean syncNow = !root.has("syncNow") || root.get("syncNow").asBoolean(true);
-
-                    // Register in dynamic registry
-                    SapServiceRegistry.register(new SapServiceRegistry.ServiceDescriptor<>(
-                        serviceId, displayName, endpoint, Object.class, description
-                    ));
-
-                    int count = 0;
-                    if (syncNow) {
-                        try {
-                            String json = SapApiClient.fetchFromUrl(endpoint);
-                            count = DatabaseManager.saveServiceData(serviceId, json);
-                        } catch (Exception syncErr) {
-                            LOGGER.warn("Service registered but initial sync failed: {}", syncErr.getMessage());
-                        }
-                    }
-
-                    Map<String, Object> resp = new HashMap<>();
-                    resp.put("success", true);
-                    resp.put("serviceId", serviceId);
-                    resp.put("displayName", displayName);
-                    resp.put("recordCount", count);
-                    resp.put("message", "Service '" + serviceId + "' added successfully" + (syncNow ? " (" + count + " records synced)" : ""));
-                    sendJson(exchange, 200, GenericSapParser.toJson(resp));
+                    sendJson(exchange, 400, "{\"success\":false,\"error\":\"Adding new services is disabled. Only the 7 predefined SAP services are supported.\"}");
                     return;
                 }
 
                 if ("DELETE".equals(method)) {
-                    String serviceId = null;
-                    if (path.length() > "/api/services/".length()) {
-                        serviceId = path.substring("/api/services/".length()).trim();
-                    } else {
-                        Map<String, String> qParams = parseQuery(exchange.getRequestURI().getQuery());
-                        serviceId = qParams.get("serviceId");
-                        if (serviceId == null) serviceId = qParams.get("id");
-                    }
-
-                    if (serviceId == null || serviceId.trim().isEmpty()) {
-                        sendJson(exchange, 400, "{\"success\":false,\"error\":\"Service ID must be specified\"}");
-                        return;
-                    }
-                    serviceId = serviceId.trim().toLowerCase();
-                    if ("bills".equalsIgnoreCase(serviceId)) {
-                        sendJson(exchange, 400, "{\"success\":false,\"error\":\"Core 'bills' service cannot be deleted\"}");
-                        return;
-                    }
-
-                    boolean unregistered = SapServiceRegistry.unregister(serviceId);
-                    boolean tableDropped = DatabaseManager.deleteServiceTable(serviceId);
-
-                    Map<String, Object> resp = new HashMap<>();
-                    resp.put("success", true);
-                    resp.put("serviceId", serviceId);
-                    resp.put("unregistered", unregistered);
-                    resp.put("tableDropped", tableDropped);
-                    resp.put("message", "Service '" + serviceId + "' deleted successfully");
-                    sendJson(exchange, 200, GenericSapParser.toJson(resp));
+                    sendJson(exchange, 400, "{\"success\":false,\"error\":\"Deleting predefined services is disabled.\"}");
                     return;
                 }
 

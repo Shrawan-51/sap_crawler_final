@@ -80,22 +80,26 @@ public class MainApiTestRunner {
         System.out.println("================================================================================");
         System.out.println();
 
-        // ── 1. Test SAP Cloud API Ingestion ──────────────────────────────────────────
-        String billsPayload = testSapBillsIngestion();
-        String subsPayload = testSapSubscriptionsIngestion();
+        try {
+            // ── 1. Test SAP Cloud API Ingestion ──────────────────────────────────────────
+            String billsPayload = testSapBillsIngestion();
+            String subsPayload = testSapSubscriptionsIngestion();
 
-        // ── 2. Test Auto POJO Deserialization ────────────────────────────────────────
-        testBillsPojoDeserialization(billsPayload);
-        testSubscriptionsPojoDeserialization(subsPayload);
+            // ── 2. Test Auto POJO Deserialization ────────────────────────────────────────
+            testBillsPojoDeserialization(billsPayload);
+            testSubscriptionsPojoDeserialization(subsPayload);
 
-        // ── 3. Test Database Persistence & Querying ──────────────────────────────────
-        testDatabasePersistence(billsPayload, subsPayload);
+            // ── 3. Test Database Persistence & Querying ──────────────────────────────────
+            testDatabasePersistence(billsPayload, subsPayload);
 
-        // ── 4. Test Local REST Server Real-Time Endpoints ────────────────────────────
-        testLocalRestServer();
+            // ── 4. Test Local REST Server Real-Time Endpoints ────────────────────────────
+            testLocalRestServer();
 
-        // ── 5. Print Execution Summary Matrix ────────────────────────────────────────
-        printSummaryMatrix();
+            // ── 5. Print Execution Summary Matrix ────────────────────────────────────────
+            printSummaryMatrix();
+        } finally {
+            DatabaseManager.shutdown();
+        }
     }
 
     private static String testSapBillsIngestion() {

@@ -68,16 +68,6 @@ const API = {
   syncService(id) {
     return this._fetch('/api/sync/' + encodeURIComponent(id), { method: 'POST' });
   },
-  addService(payload) {
-    return this._fetch('/api/services', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-  },
-  deleteService(id) {
-    return this._fetch('/api/services/' + encodeURIComponent(id), { method: 'DELETE' });
-  },
 };
 
 // ── Utilities ────────────────────────────────────────────────────
@@ -571,12 +561,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (App.currentPage === 'service' && App.currentServiceId) openServiceDashboard(App.currentServiceId, true);
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { closeModal('modalAddService'); closeModal('modalDeleteConfirm'); closeDrawer(); }
-  });
-
-  // Setup form -> live command preview
-  ['setupServiceId','setupEndpoint'].forEach(id => {
-    document.getElementById(id)?.addEventListener('input', updateCmdPreview);
+    if (e.key === 'Escape') { closeDrawer(); }
   });
 
   await loadInitialData();
@@ -995,7 +980,7 @@ function renderServicesTable() {
   safeText(document.getElementById('servicesTableMeta'), `${data.length} services`);
 
   if (!data.length) {
-    c.innerHTML = `<div class="empty-state"><div class="empty-state-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"></circle></svg></div><div class="empty-state-title">${App.services.length ? 'No matching services' : 'No services registered'}</div><div class="empty-state-desc">Use the + Add Service button in the top right header to register services.</div></div>`;
+    c.innerHTML = `<div class="empty-state"><div class="empty-state-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"></circle></svg></div><div class="empty-state-title">${App.services.length ? 'No matching services' : 'No services registered'}</div><div class="empty-state-desc">Predefined SAP services are loaded from the registry.</div></div>`;
     return;
   }
 
@@ -1191,9 +1176,6 @@ async function openServiceDashboard(serviceId, forceRefresh = false) {
   const ep = document.getElementById('svcDashEndpointLink');
   if (ep) { ep.href = desc.defaultEndpoint || '#'; ep.style.display = desc.defaultEndpoint ? '' : 'none'; }
 
-  const del = document.getElementById('svcDashDeleteBtn');
-  if (del) del.style.display = serviceId === 'bills' ? 'none' : '';
-
   const tc = document.getElementById('svcTableContainer');
   if (tc) tc.innerHTML = '<div class="spinner-center"><div class="spinner spinner-lg"></div></div>';
 
@@ -1335,127 +1317,6 @@ async function handleSvcSync() {
   await syncService(App.currentServiceId, document.getElementById('svcDashSyncBtn'));
 }
 
-function handleSvcDelete() {
-  const id = App.currentServiceId;
-  if (!id || id === 'bills') return;
-  safeText(document.getElementById('deleteServiceNameLabel'), `"${id}"`);
-  openModal('modalDeleteConfirm');
-}
-
-async function handleConfirmDelete() {
-  const id = App.currentServiceId;
-  if (!id || id === 'bills') return;
-  const btn = document.getElementById('confirmDeleteBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Deleting…'; }
-  try {
-    const res = await API.deleteService(id);
-    showToast(res.message || `Service "${id}" deleted.`, 'success');
-    closeModal('modalDeleteConfirm');
-    await loadInitialData();
-    navigate('services');
-  } catch (e) {
-    showToast('Delete failed: ' + e.message, 'error');
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Yes, Delete'; }
-  }
-}
-
-// ── ADD SERVICE MODAL ────────────────────────────────────────────
-function openAddServiceModal() {
-  document.getElementById('addServiceForm')?.reset();
-  openModal('modalAddService');
-}
-
-function fillModalPreset(chip) {
-  document.getElementById('modalServiceId').value = chip.dataset.id || '';
-  document.getElementById('modalDisplayName').value = chip.dataset.name || '';
-  document.getElementById('modalEndpoint').value = chip.dataset.url || '';
-  document.getElementById('modalDescription').value = chip.dataset.desc || '';
-}
-
-async function handleAddServiceSubmit(e) {
-  e.preventDefault();
-  const payload = {
-    serviceId:   document.getElementById('modalServiceId').value.trim(),
-    displayName: document.getElementById('modalDisplayName').value.trim(),
-    endpoint:    document.getElementById('modalEndpoint').value.trim(),
-    description: document.getElementById('modalDescription').value.trim(),
-    syncNow:     document.getElementById('modalSyncNow').checked,
-  };
-  const btn = document.getElementById('addServiceSubmitBtn');
-  const orig = btn.innerHTML;
-  btn.disabled = true;
-  btn.innerHTML = '<div class="spinner" style="width:12px;height:12px;border-width:2px;display:inline-block;vertical-align:middle;margin-right:6px"></div>Registering…';
-  try {
-    const res = await API.addService(payload);
-    showToast(res.message || `Service "${payload.serviceId}" registered.`, 'success');
-    closeModal('modalAddService');
-    await loadInitialData();
-    navigate('service', res.serviceId || payload.serviceId);
-  } catch (e) {
-    showToast('Registration failed: ' + e.message, 'error');
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = orig;
-  }
-}
-
-// ── SERVICE SETUP PAGE ────────────────────────────────────────────
-function fillSetupPreset(chip) {
-  document.getElementById('setupServiceId').value = chip.dataset.id || '';
-  document.getElementById('setupDisplayName').value = chip.dataset.name || '';
-  document.getElementById('setupEndpoint').value = chip.dataset.url || '';
-  document.getElementById('setupDescription').value = chip.dataset.desc || '';
-  updateCmdPreview();
-}
-
-function updateCmdPreview() {
-  const id = document.getElementById('setupServiceId')?.value.trim() || '<service_name>';
-  const url = document.getElementById('setupEndpoint')?.value.trim() || '<service_url>';
-  const idEl = document.getElementById('cmdArgId');
-  const urlEl = document.getElementById('cmdArgUrl');
-  if (idEl) idEl.textContent = id;
-  if (urlEl) urlEl.textContent = url;
-}
-
-function clearSetupForm() {
-  document.getElementById('setupForm')?.reset();
-  updateCmdPreview();
-}
-
-async function handleSetupSubmit(e) {
-  e.preventDefault();
-  const payload = {
-    serviceId:   document.getElementById('setupServiceId').value.trim(),
-    displayName: document.getElementById('setupDisplayName').value.trim(),
-    endpoint:    document.getElementById('setupEndpoint').value.trim(),
-    description: document.getElementById('setupDescription').value.trim(),
-    syncNow:     document.getElementById('setupSyncNow').checked,
-  };
-  const btn = document.getElementById('setupSubmitBtn');
-  const orig = btn.innerHTML;
-  btn.disabled = true;
-  btn.innerHTML = '<div class="spinner" style="width:12px;height:12px;border-width:2px;display:inline-block;vertical-align:middle;margin-right:6px"></div>Registering…';
-  try {
-    const res = await API.addService(payload);
-    showToast(res.message || `Service "${payload.serviceId}" registered.`, 'success');
-    await loadInitialData();
-    navigate('service', res.serviceId || payload.serviceId);
-  } catch (e) {
-    showToast('Registration failed: ' + e.message, 'error');
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = orig;
-  }
-}
-
-function copyCommand() {
-  const id = document.getElementById('setupServiceId')?.value.trim() || '<service_name>';
-  const url = document.getElementById('setupEndpoint')?.value.trim() || '<service_url>';
-  const cmd = `auto_service_setup.bat ${id} ${url}`;
-  copyToClipboard(cmd, document.getElementById('copyCmdBtn'));
-}
-
 // ── SCHEMA PAGE ───────────────────────────────────────────────────
 async function loadSchemaPage() {
   const c = document.getElementById('schemaServicesContainer');
@@ -1468,14 +1329,18 @@ async function loadSchemaPage() {
     return;
   }
   c.innerHTML = `<table class="data-table">
-    <thead><tr><th>Service ID</th><th>Display Name</th><th>POJO Class</th><th>Database Table</th><th>Records</th></tr></thead>
+    <thead><tr><th>Service ID</th><th>Display Name</th><th>POJO Class</th><th>POJO Status</th><th>Database Table</th><th>Records</th></tr></thead>
     <tbody>${App.services.map(s=>`<tr>
       <td><span class="badge badge-blue">${escHtml(s.serviceId)}</span></td>
       <td>${escHtml(s.displayName||'—')}</td>
       <td class="mono text-muted" style="font-size:11px">${escHtml(s.pojoClass||'—')}</td>
+      <td><span class="badge ${s.hasHardcodedPojo ? 'badge-success' : 'badge-warning'}">${s.hasHardcodedPojo ? 'Compiled POJO' : 'Auto-generate on Sync'}</span></td>
       <td class="mono">${escHtml(s.tableName||'—')}</td>
       <td><strong>${Number(s.recordCount||0).toLocaleString()}</strong></td>
     </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
     </tbody>
   </table>`;
 }

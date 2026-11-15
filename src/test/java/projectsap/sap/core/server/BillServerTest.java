@@ -1,24 +1,54 @@
 package projectsap.sap.core.server;
 
 import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpPrincipal;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.URI;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
-@ExtendWith(MockitoExtension.class)
 class BillServerTest {
 
-    @Mock
-    private HttpExchange exchange;
+    static class FakeHttpExchange extends HttpExchange {
+        private final String method;
+        private final Headers responseHeaders = new Headers();
+        int responseCode = -1;
+        long responseLength = -1;
+
+        FakeHttpExchange(String method) {
+            this.method = method;
+        }
+
+        @Override public Headers getRequestHeaders() { return new Headers(); }
+        @Override public Headers getResponseHeaders() { return responseHeaders; }
+        @Override public URI getRequestURI() { return URI.create("/test"); }
+        @Override public String getRequestMethod() { return method; }
+        @Override public HttpContext getHttpContext() { return null; }
+        @Override public void close() {}
+        @Override public InputStream getRequestBody() { return InputStream.nullInputStream(); }
+        @Override public OutputStream getResponseBody() { return OutputStream.nullOutputStream(); }
+        @Override public void sendResponseHeaders(int rCode, long responseLength) {
+            this.responseCode = rCode;
+            this.responseLength = responseLength;
+        }
+        @Override public InetSocketAddress getRemoteAddress() { return null; }
+        @Override public int getResponseCode() { return responseCode; }
+        @Override public InetSocketAddress getLocalAddress() { return null; }
+        @Override public String getProtocol() { return "HTTP/1.1"; }
+        @Override public Object getAttribute(String name) { return null; }
+        @Override public void setAttribute(String name, Object value) {}
+        @Override public void setStreams(InputStream i, OutputStream o) {}
+        @Override public HttpPrincipal getPrincipal() { return null; }
+    }
 
     @Test
     @DisplayName("Should parse query string with multiple and encoded parameters")
@@ -45,37 +75,36 @@ class BillServerTest {
     }
 
     @Test
-    @DisplayName("Should add CORS headers to HttpExchange via Mockito")
+    @DisplayName("Should add CORS headers to HttpExchange")
     void testAddCorsHeaders() {
-        Headers headers = new Headers();
-        when(exchange.getResponseHeaders()).thenReturn(headers);
-
+        FakeHttpExchange exchange = new FakeHttpExchange("GET");
         BillServer.addCorsHeaders(exchange);
 
-        assertEquals("*", headers.getFirst("Access-Control-Allow-Origin"));
-        assertTrue(headers.getFirst("Access-Control-Allow-Methods").contains("GET"));
-        assertEquals("Content-Type", headers.getFirst("Access-Control-Allow-Headers"));
+        assertEquals("*", exchange.getResponseHeaders().getFirst("Access-Control-Allow-Origin"));
+        assertTrue(exchange.getResponseHeaders().getFirst("Access-Control-Allow-Methods").contains("GET"));
+        assertEquals("Content-Type", exchange.getResponseHeaders().getFirst("Access-Control-Allow-Headers"));
     }
 
     @Test
     @DisplayName("Should handle OPTIONS preflight request with HTTP 204")
     void testHandlePreflightOptions() throws IOException {
-        when(exchange.getRequestMethod()).thenReturn("OPTIONS");
+        FakeHttpExchange exchange = new FakeHttpExchange("OPTIONS");
 
         boolean handled = BillServer.handlePreflight(exchange);
 
         assertTrue(handled);
-        verify(exchange, times(1)).sendResponseHeaders(204, -1);
+        assertEquals(204, exchange.responseCode);
+        assertEquals(-1, exchange.responseLength);
     }
 
     @Test
     @DisplayName("Should pass non-OPTIONS request through handlePreflight")
     void testHandlePreflightGet() throws IOException {
-        when(exchange.getRequestMethod()).thenReturn("GET");
+        FakeHttpExchange exchange = new FakeHttpExchange("GET");
 
         boolean handled = BillServer.handlePreflight(exchange);
 
         assertFalse(handled);
-        verify(exchange, never()).sendResponseHeaders(anyInt(), anyLong());
+        assertEquals(-1, exchange.responseCode);
     }
 }

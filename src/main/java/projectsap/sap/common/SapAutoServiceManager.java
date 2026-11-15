@@ -130,17 +130,11 @@ public class SapAutoServiceManager {
         runPojoGenerator(serviceName, targetSpecPath.toString());
         copyGeneratedFilesToSrc(serviceName);
 
-        // Step 5: Auto-register in SapServiceRegistry
-        System.out.println("\n[Step 3/4] Registering service in SapServiceRegistry...");
+        // Step 5: Verify POJO availability
+        System.out.println("\n[Step 3/4] Verifying generated POJO in project...");
         String capitalizedModel = capitalize(serviceName);
-        String fullPojoClassName = "projectsap.sap." + serviceName + ".model." + capitalizedModel;
-        SapServiceRegistry.registerDynamic(
-                serviceName,
-                "SAP " + capitalizedModel + " Service",
-                urlOrPath,
-                fullPojoClassName,
-                "Auto-generated service for SAP " + serviceName
-        );
+        String fullPojoClassName = "projectsap.sap." + serviceName.toLowerCase().replace("-", "_") + ".model." + capitalizedModel;
+        System.out.println("  ✓ POJOs generated for target class: " + fullPojoClassName);
 
         // Step 6: Automatically create database table & store data
         System.out.println("\n[Step 4/4] Creating Database Table & Persisting Data in Database...");
@@ -352,10 +346,44 @@ public class SapAutoServiceManager {
         }
     }
 
+    /**
+     * Checks if a service's hardcoded POJO already exists:
+     * - If hardcoded POJO exists, returns true immediately (no auto-conversion).
+     * - If hardcoded POJO does NOT exist, automatically creates it from the endpoint or payload.
+     */
+    public static boolean ensurePojo(String serviceName, String urlOrPayload) {
+        var desc = SapServiceRegistry.getDescriptor(serviceName);
+        if (desc != null && desc.hasHardcodedPojo()) {
+            LOGGER.info("Hardcoded POJO exists for service '{}': {}. Skipping auto-conversion.",
+                    serviceName, desc.getPojoClassName());
+            return true;
+        }
+
+        LOGGER.info("Hardcoded POJO for service '{}' does not exist. Initiating automatic POJO creation...", serviceName);
+        try {
+            setupService(serviceName, urlOrPayload);
+            return true;
+        } catch (Exception e) {
+            LOGGER.error("Failed automatic POJO creation for service '{}': {}", serviceName, e.getMessage(), e);
+            return false;
+        }
+    }
+
     private static String resolveMavenCmd() {
-        String ideaMvn = "C:\\Program Files\\JetBrains\\IntelliJ IDEA Community Edition 2023.3.2\\plugins\\maven\\lib\\maven3\\bin\\mvn.cmd";
-        if (new File(ideaMvn).exists()) {
-            return ideaMvn;
+        if (System.getProperty("os.name", "").toLowerCase().contains("win")) {
+            File jbDir = new File("C:\\Program Files\\JetBrains");
+            if (jbDir.exists() && jbDir.isDirectory()) {
+                File[] matching = jbDir.listFiles((dir, name) -> name.startsWith("IntelliJ IDEA"));
+                if (matching != null) {
+                    for (File idea : matching) {
+                        File mvn = new File(idea, "plugins/maven/lib/maven3/bin/mvn.cmd");
+                        if (mvn.exists()) {
+                            return mvn.getAbsolutePath();
+                        }
+                    }
+                }
+            }
+            return "mvn.cmd";
         }
         return "mvn";
     }

@@ -48,11 +48,6 @@ public class DatabaseManager {
     static {
         mapper.registerModule(new JavaTimeModule());
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
-        File dataDir = new File("./data");
-        if (!dataDir.exists()) {
-            dataDir.mkdirs();
-        }
     }
 
     public static Connection getConnection() throws SQLException {
@@ -83,6 +78,10 @@ public class DatabaseManager {
         }
 
         // 2. Fallback to H2 Embedded
+        File dataDir = new File("./data");
+        if (!dataDir.exists()) {
+            dataDir.mkdirs();
+        }
         try (Connection conn = DriverManager.getConnection(H2_URL, H2_USER, H2_PASS)) {
             if (conn.isValid(3)) {
                 activeUrl = H2_URL;
@@ -156,6 +155,20 @@ public class DatabaseManager {
 
     public static boolean isPostgresActive() {
         return activeUrl.startsWith("jdbc:postgresql:");
+    }
+
+    /**
+     * Gracefully shuts down embedded database engine if active.
+     */
+    public static void shutdown() {
+        if (!isPostgresActive()) {
+            try (Connection conn = getConnection(); Statement stmt = conn.createStatement()) {
+                stmt.execute("SHUTDOWN");
+                LOGGER.info("H2 database shut down cleanly.");
+            } catch (SQLException e) {
+                LOGGER.debug("H2 shutdown note: {}", e.getMessage());
+            }
+        }
     }
 
     /**

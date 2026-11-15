@@ -2,33 +2,32 @@ package projectsap.sap.common;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import projectsap.sap.bill.model.Bill;
+import projectsap.sap.core.db.DatabaseManager;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
- * Central registry mapping SAP service identifiers to their target POJO classes and metadata.
- * Enables the system to support any arbitrary SAP service dynamically without hardcoded branching.
+ * Static registry defining the 7 supported SAP Subscription Billing services.
+ * Dynamically checks whether hardcoded POJO classes exist at runtime:
+ * - If hardcoded POJOs exist on classpath, deserialization uses them directly (no auto-conversion).
+ * - If hardcoded POJOs do not exist, auto-generates them from the API response.
  */
 public class SapServiceRegistry {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(SapServiceRegistry.class);
 
-    public static class ServiceDescriptor<T> {
+    public static class ServiceDescriptor {
         private final String serviceId;
         private final String displayName;
         private final String defaultEndpoint;
-        private final Class<T> pojoClass;
+        private final String pojoClassName;
         private final String description;
 
-        public ServiceDescriptor(String serviceId, String displayName, String defaultEndpoint, Class<T> pojoClass, String description) {
+        public ServiceDescriptor(String serviceId, String displayName, String defaultEndpoint, String pojoClassName, String description) {
             this.serviceId = serviceId;
             this.displayName = displayName;
             this.defaultEndpoint = defaultEndpoint;
-            this.pojoClass = pojoClass;
+            this.pojoClassName = pojoClassName;
             this.description = description;
         }
 
@@ -40,105 +39,165 @@ public class SapServiceRegistry {
             return displayName;
         }
 
+        /**
+         * Resolves the API endpoint, allowing user override via environment variable or .env
+         * (e.g. SAP_BILLS_URL, SAP_SUBSCRIPTIONS_URL, SAP_PRODUCTS_URL, etc.).
+         */
         public String getDefaultEndpoint() {
-            return defaultEndpoint;
+            String envKey = "SAP_" + serviceId.toUpperCase().replace("-", "_") + "_URL";
+            String propKey = "sap." + serviceId.toLowerCase().replace("_", "") + ".url";
+            return DatabaseManager.getSetting(propKey, envKey, defaultEndpoint);
         }
 
-        public Class<T> getPojoClass() {
-            return pojoClass;
+        public String getPojoClassName() {
+            return pojoClassName;
         }
 
         public String getDescription() {
             return description;
         }
+
+        /**
+         * Checks whether the hardcoded/compiled POJO class exists on the classpath.
+         */
+        public boolean hasHardcodedPojo() {
+            try {
+                Class.forName(pojoClassName);
+                return true;
+            } catch (ClassNotFoundException e) {
+                return false;
+            }
+        }
+
+        /**
+         * Returns the resolved POJO Class if present, or null.
+         */
+        public Class<?> getPojoClass() {
+            try {
+                return Class.forName(pojoClassName);
+            } catch (ClassNotFoundException e) {
+                return null;
+            }
+        }
     }
 
-    private static final Map<String, ServiceDescriptor<?>> REGISTRY = new LinkedHashMap<>();
+    // ── The 7 Fixed SAP Subscription Billing Services ────────────────────────
+    public static final String SERVICE_BILLS = "bills";
+    public static final String SERVICE_SUBSCRIPTIONS = "subscriptions";
+    public static final String SERVICE_PRODUCTS = "products";
+    public static final String SERVICE_USAGE_RECORDS = "usage_records";
+    public static final String SERVICE_ALLOWANCES = "allowances";
+    public static final String SERVICE_FORECASTS = "forecasts";
+    public static final String SERVICE_RATE_PLANS = "rate_plans";
+
+    private static final Map<String, ServiceDescriptor> STATIC_SERVICES = new LinkedHashMap<>();
+    private static final Map<String, String> ALIASES = new HashMap<>();
 
     static {
-        // Register SAP Subscription Billing - Bills Service
-        register(new ServiceDescriptor<>(
-                "bills",
+        registerStatic(new ServiceDescriptor(
+                SERVICE_BILLS,
                 "SAP Subscription Billing - Bills",
                 "https://sandbox.api.sap.com/subscriptionbilling/api/bill/v2/bills?pageNumber=1&pageSize=40&$count=true",
-                Bill.class,
-                "Retrieves bills and billing line items from SAP Subscription Billing API"
+                "projectsap.sap.bill.model.Bill",
+                "Retrieves customer bills and invoice items from SAP Subscription Billing API"
         ));
-
-        // Register SAP Subscription Billing - Subscriptions Service (Dynamic registration)
-        registerDynamic(
-                "subscriptions",
+        registerStatic(new ServiceDescriptor(
+                SERVICE_SUBSCRIPTIONS,
                 "SAP Subscription Billing - Subscriptions",
                 "https://sandbox.api.sap.com/subscriptionbilling/api/subscription/v1/subscriptions",
                 "projectsap.sap.subscription.model.Subscription",
-                "Manages customer subscriptions and contract lifecycles from SAP Subscription Billing API"
-        );
-
-        // Register SAP Subscription Billing - Allowances Service (Dynamic registration)
-        registerDynamic(
-                "allowances",
+                "Manages customer subscription contracts and lifecycles"
+        ));
+        registerStatic(new ServiceDescriptor(
+                SERVICE_PRODUCTS,
+                "SAP Subscription Billing - Products",
+                "https://sandbox.api.sap.com/subscriptionbilling/api/product/v1/products",
+                "projectsap.sap.product.model.Product",
+                "Product master catalog, pricing schemes, and commercialization terms"
+        ));
+        registerStatic(new ServiceDescriptor(
+                SERVICE_USAGE_RECORDS,
+                "SAP Subscription Billing - Usage Records",
+                "https://sandbox.api.sap.com/subscriptionbilling/api/usage-record/v1/usage-records?paging=OFFSET",
+                "projectsap.sap.usagerecords.model.Usagerecords",
+                "Usage telemetry, metering consumption records, and rating feeds"
+        ));
+        registerStatic(new ServiceDescriptor(
+                SERVICE_ALLOWANCES,
                 "SAP Subscription Billing - Allowances",
                 "https://sandbox.api.sap.com/subscriptionbilling/api/allowance-template/v1/allowance-templates?%24count=true&pageSize=10",
                 "projectsap.sap.allowances.model.Allowances",
-                "Template and allowance lifecycle records from SAP Subscription Billing API"
-        );
+                "Allowance templates and entitlement balances"
+        ));
+        registerStatic(new ServiceDescriptor(
+                SERVICE_FORECASTS,
+                "SAP Subscription Billing - Forecasts",
+                "https://sandbox.api.sap.com/subscriptionbilling/api/billing-forecast/v1/forecasts/7CBB3447-2532-4BD9-B0B8-9F4D41CEBE9B",
+                "projectsap.sap.forecast.model.Forecast",
+                "Billing forecast projections and future recurring revenue horizon"
+        ));
+        registerStatic(new ServiceDescriptor(
+                SERVICE_RATE_PLANS,
+                "SAP Subscription Billing - Rate Plans",
+                "https://sandbox.api.sap.com/subscriptionbilling/api/rate-plan/v1/rate-plans",
+                "projectsap.sap.rate_plan.model.RatePlan",
+                "Rate plans, pricing models, and rating charge rules"
+        ));
+
+        // Aliases for user convenience and backwards compatibility
+        ALIASES.put("bill", SERVICE_BILLS);
+        ALIASES.put("subscription", SERVICE_SUBSCRIPTIONS);
+        ALIASES.put("product", SERVICE_PRODUCTS);
+        ALIASES.put("usagerecords", SERVICE_USAGE_RECORDS);
+        ALIASES.put("usage-records", SERVICE_USAGE_RECORDS);
+        ALIASES.put("allowance", SERVICE_ALLOWANCES);
+        ALIASES.put("forecast", SERVICE_FORECASTS);
+        ALIASES.put("rate_plan", SERVICE_RATE_PLANS);
+        ALIASES.put("rate-plans", SERVICE_RATE_PLANS);
+        ALIASES.put("rateplans", SERVICE_RATE_PLANS);
+    }
+
+    private static void registerStatic(ServiceDescriptor desc) {
+        STATIC_SERVICES.put(desc.getServiceId().toLowerCase(), desc);
     }
 
     /**
-     * Registers a new SAP service descriptor with its corresponding auto-generated POJO class.
+     * Resolves an alias or service identifier to its canonical service ID.
      */
-    public static <T> void register(ServiceDescriptor<T> descriptor) {
-        REGISTRY.put(descriptor.getServiceId().toLowerCase(), descriptor);
-    }
-
-    /**
-     * Unregisters a service descriptor by service ID.
-     */
-    public static boolean unregister(String serviceId) {
-        if (serviceId == null) return false;
-        boolean removed = REGISTRY.remove(serviceId.toLowerCase()) != null;
-        if (removed) {
-            LOGGER.info("Unregistered service '{}' from registry.", serviceId);
-        }
-        return removed;
-    }
-
-    /**
-     * Dynamically registers a service by loading the POJO class name dynamically via Class.forName.
-     */
-    @SuppressWarnings("unchecked")
-    public static boolean registerDynamic(String serviceId, String displayName, String defaultEndpoint, String pojoClassName, String description) {
-        try {
-            Class<?> clazz = Class.forName(pojoClassName);
-            register(new ServiceDescriptor(serviceId, displayName, defaultEndpoint, clazz, description));
-            LOGGER.info("Dynamically registered service '{}' with POJO {}", serviceId, pojoClassName);
-            return true;
-        } catch (ClassNotFoundException e) {
-            LOGGER.warn("Could not dynamically load POJO class for service '{}': {}", serviceId, pojoClassName);
-            return false;
-        }
-    }
-
-    /**
-     * Retrieves the descriptor for a registered service ID.
-     */
-    @SuppressWarnings("unchecked")
-    public static <T> ServiceDescriptor<T> getDescriptor(String serviceId) {
+    public static String canonicalize(String serviceId) {
         if (serviceId == null) return null;
-        return (ServiceDescriptor<T>) REGISTRY.get(serviceId.toLowerCase());
+        String s = serviceId.trim().toLowerCase();
+        if (STATIC_SERVICES.containsKey(s)) return s;
+        if (ALIASES.containsKey(s)) return ALIASES.get(s);
+        return s;
     }
 
     /**
-     * Returns all registered service identifiers.
+     * Checks if a service ID is one of the 7 supported static services.
+     */
+    public static boolean isSupportedService(String serviceId) {
+        return STATIC_SERVICES.containsKey(canonicalize(serviceId));
+    }
+
+    /**
+     * Retrieves the descriptor for a service ID.
+     */
+    public static ServiceDescriptor getDescriptor(String serviceId) {
+        String key = canonicalize(serviceId);
+        return key != null ? STATIC_SERVICES.get(key) : null;
+    }
+
+    /**
+     * Returns all 7 supported service identifiers.
      */
     public static Set<String> getAvailableServices() {
-        return Collections.unmodifiableSet(REGISTRY.keySet());
+        return Collections.unmodifiableSet(STATIC_SERVICES.keySet());
     }
 
     /**
-     * Returns all registered service descriptors.
+     * Returns all 7 static service descriptors.
      */
-    public static Map<String, ServiceDescriptor<?>> getAllDescriptors() {
-        return Collections.unmodifiableMap(REGISTRY);
+    public static Map<String, ServiceDescriptor> getAllDescriptors() {
+        return Collections.unmodifiableMap(STATIC_SERVICES);
     }
 }

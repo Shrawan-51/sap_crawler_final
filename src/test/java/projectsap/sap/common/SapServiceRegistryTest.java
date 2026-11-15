@@ -9,12 +9,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class SapServiceRegistryTest {
 
     @Test
-    @DisplayName("Should contain default services: bills and subscriptions")
-    void testDefaultServicesRegistered() {
+    @DisplayName("Should contain all 7 fixed SAP Subscription Billing services")
+    void testSevenFixedServicesRegistered() {
         var services = SapServiceRegistry.getAvailableServices();
         assertNotNull(services);
-        assertTrue(services.contains("bills"));
-        assertTrue(services.contains("subscriptions"));
+        assertEquals(7, services.size(), "Registry must contain exactly 7 fixed SAP services");
+        assertTrue(services.contains(SapServiceRegistry.SERVICE_BILLS));
+        assertTrue(services.contains(SapServiceRegistry.SERVICE_SUBSCRIPTIONS));
+        assertTrue(services.contains(SapServiceRegistry.SERVICE_PRODUCTS));
+        assertTrue(services.contains(SapServiceRegistry.SERVICE_USAGE_RECORDS));
+        assertTrue(services.contains(SapServiceRegistry.SERVICE_ALLOWANCES));
+        assertTrue(services.contains(SapServiceRegistry.SERVICE_FORECASTS));
+        assertTrue(services.contains(SapServiceRegistry.SERVICE_RATE_PLANS));
     }
 
     @Test
@@ -32,42 +38,36 @@ class SapServiceRegistryTest {
     }
 
     @Test
+    @DisplayName("Should resolve service aliases to canonical static service IDs")
+    void testAliasesResolve() {
+        assertEquals("usage_records", SapServiceRegistry.canonicalize("usagerecords"));
+        assertEquals("usage_records", SapServiceRegistry.canonicalize("usage-records"));
+        assertEquals("products", SapServiceRegistry.canonicalize("product"));
+        assertEquals("forecasts", SapServiceRegistry.canonicalize("forecast"));
+        assertEquals("rate_plans", SapServiceRegistry.canonicalize("rate_plan"));
+        assertEquals("rate_plans", SapServiceRegistry.canonicalize("rateplans"));
+
+        assertNotNull(SapServiceRegistry.getDescriptor("usagerecords"));
+        assertEquals("usage_records", SapServiceRegistry.getDescriptor("usagerecords").getServiceId());
+    }
+
+    @Test
+    @DisplayName("Should verify hasHardcodedPojo for compiled models")
+    void testHasHardcodedPojo() {
+        var bills = SapServiceRegistry.getDescriptor("bills");
+        assertNotNull(bills);
+        assertTrue(bills.hasHardcodedPojo(), "bills must have hardcoded POJO on classpath");
+
+        var subs = SapServiceRegistry.getDescriptor("subscriptions");
+        assertNotNull(subs);
+        assertTrue(subs.hasHardcodedPojo(), "subscriptions must have hardcoded POJO on classpath");
+    }
+
+    @Test
     @DisplayName("Should return null safely for unknown or null service ID")
     void testUnknownServiceReturnsNull() {
         assertNull(SapServiceRegistry.getDescriptor("unknown_service_xyz"));
         assertNull(SapServiceRegistry.getDescriptor(null));
-    }
-
-    @Test
-    @DisplayName("Should dynamically register a service with valid POJO class")
-    void testRegisterDynamicValidClass() {
-        boolean success = SapServiceRegistry.registerDynamic(
-                "custom_test_service",
-                "Custom Test Service",
-                "https://api.test/service",
-                "projectsap.sap.bill.model.Bill",
-                "A dynamic test service"
-        );
-
-        assertTrue(success);
-        var desc = SapServiceRegistry.getDescriptor("custom_test_service");
-        assertNotNull(desc);
-        assertEquals("Custom Test Service", desc.getDisplayName());
-        assertEquals(Bill.class, desc.getPojoClass());
-    }
-
-    @Test
-    @DisplayName("Should return false when registering dynamic service with non-existent class")
-    void testRegisterDynamicInvalidClassReturnsFalse() {
-        boolean success = SapServiceRegistry.registerDynamic(
-                "invalid_service",
-                "Invalid Service",
-                "https://api.test/service",
-                "projectsap.sap.nonexistent.NoSuchClass",
-                "Will fail class loading"
-        );
-
-        assertFalse(success);
-        assertNull(SapServiceRegistry.getDescriptor("invalid_service"));
+        assertFalse(SapServiceRegistry.isSupportedService("unknown_service_xyz"));
     }
 }

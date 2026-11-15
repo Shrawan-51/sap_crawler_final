@@ -21,16 +21,19 @@ if "%DB_USER%"=="" set "DB_USER=postgres"
 if "%DB_PASS%"=="" set "DB_PASS="
 if "%DB_NAME%"=="" set "DB_NAME=sap_bills"
 
-:: Resolve Maven Command
-set "MVN_CMD=mvn"
-where mvn >nul 2>&1
+:: Resolve Maven Command (prefer mvn.cmd on Windows)
+set "MVN_CMD=mvn.cmd"
+where mvn.cmd >nul 2>&1
 if %errorlevel% neq 0 (
-    if exist "C:\Program Files\JetBrains\IntelliJ IDEA Community Edition 2023.3.2\plugins\maven\lib\maven3\bin\mvn.cmd" (
-        set "MVN_CMD=C:\Program Files\JetBrains\IntelliJ IDEA Community Edition 2023.3.2\plugins\maven\lib\maven3\bin\mvn.cmd"
+    where mvn >nul 2>&1
+    if %errorlevel% equ 0 (
+        set "MVN_CMD=mvn"
     ) else (
-        echo [ERROR] Maven not found.
-        pause
-        exit /b 1
+        for /d %%I in ("C:\Program Files\JetBrains\IntelliJ IDEA*") do (
+            if exist "%%I\plugins\maven\lib\maven3\bin\mvn.cmd" (
+                set "MVN_CMD=%%I\plugins\maven\lib\maven3\bin\mvn.cmd"
+            )
+        )
     )
 )
 

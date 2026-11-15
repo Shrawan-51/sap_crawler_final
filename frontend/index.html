@@ -101,10 +101,6 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6"></path><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
           <span>Refresh</span>
         </button>
-        <button class="topbar-btn primary" onclick="openAddServiceModal()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-          <span>Add Service</span>
-        </button>
       </div>
     </header>
 
@@ -381,123 +377,6 @@
             </div>
             <div id="syncLogsContainer">
               <div class="spinner-center"><div class="spinner spinner-lg"></div></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ════ 6. SERVICE SETUP ════ -->
-      <section class="view-pane" id="view-setup">
-        <div class="page-content">
-          <div class="page-header">
-            <div class="page-header-left">
-              <div class="page-title">Service Setup</div>
-              <div class="page-subtitle">Register a new SAP service. The backend automatically fetches data, persists records to the database, and exposes it through the service registry.</div>
-            </div>
-          </div>
-
-          <!-- Pipeline -->
-          <div class="panel mb-6">
-            <div class="panel-header"><div class="panel-title">Automated Onboarding Pipeline</div></div>
-            <div class="pipeline">
-              <div class="pipeline-step active">
-                <div class="step-num">1</div>
-                <div class="step-body">
-                  <div class="step-name">Configure Service</div>
-                  <div class="step-desc">Provide service ID, display name, and SAP API endpoint URL.</div>
-                  <div class="step-out">Output: Validated service descriptor</div>
-                </div>
-              </div>
-              <div class="pipeline-step">
-                <div class="step-num">2</div>
-                <div class="step-body">
-                  <div class="step-name">Fetch SAP Data</div>
-                  <div class="step-desc">Backend fetches a live response from the SAP API endpoint using API-key authentication.</div>
-                  <div class="step-out">Output: Raw JSON payload</div>
-                </div>
-              </div>
-              <div class="pipeline-step">
-                <div class="step-num">3</div>
-                <div class="step-body">
-                  <div class="step-name">Schema &amp; Table</div>
-                  <div class="step-desc">Dynamic DDL is generated from the response structure. Table is created in the active database.</div>
-                  <div class="step-out">Output: Typed relational table</div>
-                </div>
-              </div>
-              <div class="pipeline-step">
-                <div class="step-num">4</div>
-                <div class="step-body">
-                  <div class="step-name">Register &amp; Persist</div>
-                  <div class="step-desc">Service is added to the dynamic registry and records are upserted. Dashboard becomes available immediately.</div>
-                  <div class="step-out">Output: Registered service + stored records</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Quick registration form -->
-          <div class="panel mb-6">
-            <div class="panel-header"><div class="panel-title">Register New Service via API</div><div class="panel-subtitle">POST /api/services — Backend registers, fetches, and persists data in one step</div></div>
-            <div class="panel-body">
-              <div class="info-box blue mb-4">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                <div class="info-box-content">The backend supports <strong>POST /api/services</strong> to register a service and optionally fetch its initial data. Fill the form below or use the quick presets.</div>
-              </div>
-              <div class="preset-chips" style="margin-bottom:16px">
-                <button type="button" class="preset-chip" data-id="usage_records" data-name="SAP Subscription Billing - Usage Records" data-url="https://sandbox.api.sap.com/subscriptionbilling/api/usage-record/v1/usage-records?paging=OFFSET" data-desc="Usage records and metering telemetry" onclick="fillSetupPreset(this)">+ Usage Records</button>
-                <button type="button" class="preset-chip" data-id="subscriptions" data-name="SAP Subscription Billing - Subscriptions" data-url="https://sandbox.api.sap.com/subscriptionbilling/api/subscription/v1/subscriptions" data-desc="Customer subscription lifecycle contracts" onclick="fillSetupPreset(this)">+ Subscriptions</button>
-                <button type="button" class="preset-chip" data-id="allowances" data-name="SAP Subscription Billing - Allowances" data-url="https://sandbox.api.sap.com/subscriptionbilling/api/allowance-template/v1/allowance-templates?%24count=true&pageSize=10" data-desc="Allowance template configurations" onclick="fillSetupPreset(this)">+ Allowances</button>
-                <button type="button" class="preset-chip" data-id="forecasts" data-name="SAP Subscription Billing - Forecasts" data-url="https://sandbox.api.sap.com/subscriptionbilling/api/billing-forecast/v1/forecasts/7CBB3447-2532-4BD9-B0B8-9F4D41CEBE9B" data-desc="Billing forecast and revenue horizon data" onclick="fillSetupPreset(this)">+ Forecasts</button>
-              </div>
-              <form id="setupForm" onsubmit="handleSetupSubmit(event)">
-                <div class="form-row">
-                  <div class="form-group">
-                    <label class="form-label" for="setupServiceId">Service ID <span class="req">*</span></label>
-                    <input type="text" id="setupServiceId" class="form-input" placeholder="e.g. products" required pattern="[A-Za-z0-9_-]+" autocomplete="off">
-                    <span class="form-hint">Alphanumeric + underscores. Used as database table name.</span>
-                  </div>
-                  <div class="form-group">
-                    <label class="form-label" for="setupDisplayName">Display Name <span class="req">*</span></label>
-                    <input type="text" id="setupDisplayName" class="form-input" placeholder="e.g. SAP Products" required autocomplete="off">
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="setupEndpoint">SAP Endpoint URL <span class="req">*</span></label>
-                  <input type="url" id="setupEndpoint" class="form-input" placeholder="https://sandbox.api.sap.com/subscriptionbilling/..." required autocomplete="off">
-                </div>
-                <div class="form-group">
-                  <label class="form-label" for="setupDescription">Description</label>
-                  <input type="text" id="setupDescription" class="form-input" placeholder="Optional description of this service">
-                </div>
-                <div class="form-group">
-                  <label class="checkbox-label">
-                    <input type="checkbox" id="setupSyncNow" checked>
-                    <span>Fetch and store data immediately after registration</span>
-                  </label>
-                </div>
-                <div style="display:flex;gap:8px;margin-top:4px">
-                  <button type="submit" class="btn btn-primary" id="setupSubmitBtn">Register Service</button>
-                  <button type="button" class="btn btn-secondary" onclick="clearSetupForm()">Clear</button>
-                </div>
-              </form>
-            </div>
-          </div>
-
-          <!-- CLI fallback -->
-          <div class="panel">
-            <div class="panel-header"><div class="panel-title">CLI Setup Command (Advanced)</div><div class="panel-subtitle">For generating POJOs and full automation pipeline — run in the project directory</div></div>
-            <div class="panel-body">
-              <div class="info-box amber mb-4">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                <div class="info-box-content">The full automation pipeline (OpenAPI inference + POJO generation) requires running <strong>auto_service_setup.bat</strong> in the project directory. This is a server-side script and cannot be executed from the browser.</div>
-              </div>
-              <div style="position:relative">
-                <div class="cmd-preview" id="cmdPreview">
-                  <span class="cmd-prompt">$&nbsp;</span><span class="cmd-exe">auto_service_setup.bat</span> <span class="cmd-arg" id="cmdArgId">&lt;service_name&gt;</span> <span class="cmd-val" id="cmdArgUrl">&lt;service_url&gt;</span>
-                </div>
-                <button class="copy-cmd-btn" id="copyCmdBtn" onclick="copyCommand()">Copy</button>
-              </div>
-              <div class="form-hint" style="margin-top:8px">Fill the form above to see the generated command. Execute this in the project root directory after the Java server is running.</div>
             </div>
           </div>
         </div>
@@ -821,10 +700,6 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
                 Sync Now
               </button>
-              <button class="btn btn-danger" id="svcDashDeleteBtn" onclick="handleSvcDelete()" style="display:none">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                Delete
-              </button>
             </div>
           </div>
           <div class="meta-row" style="padding:0 28px 16px;display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary)">
@@ -873,81 +748,7 @@
     </div>
   </main>
 
-  <!-- ══════════════ MODALS ══════════════ -->
-
-  <!-- Add Service Modal -->
-  <div class="modal-backdrop" id="modalAddService">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
-          <div class="modal-title">Register New SAP Service</div>
-          <div class="modal-subtitle">Automatically discover schema, persist records, and generate dashboard</div>
-        </div>
-        <button class="modal-close" onclick="closeModal('modalAddService')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="preset-chips" style="margin-bottom:16px">
-          <button type="button" class="preset-chip" data-id="usage_records" data-name="SAP Subscription Billing - Usage Records" data-url="https://sandbox.api.sap.com/subscriptionbilling/api/usage-record/v1/usage-records?paging=OFFSET" data-desc="Usage records and metering telemetry" onclick="fillModalPreset(this)">+ Usage Records</button>
-          <button type="button" class="preset-chip" data-id="subscriptions" data-name="SAP Subscription Billing - Subscriptions" data-url="https://sandbox.api.sap.com/subscriptionbilling/api/subscription/v1/subscriptions" data-desc="Customer subscription lifecycle contracts" onclick="fillModalPreset(this)">+ Subscriptions</button>
-          <button type="button" class="preset-chip" data-id="allowances" data-name="SAP Subscription Billing - Allowances" data-url="https://sandbox.api.sap.com/subscriptionbilling/api/allowance-template/v1/allowance-templates?%24count=true&pageSize=10" data-desc="Allowance template configurations" onclick="fillModalPreset(this)">+ Allowances</button>
-          <button type="button" class="preset-chip" data-id="forecasts" data-name="SAP Subscription Billing - Forecasts" data-url="https://sandbox.api.sap.com/subscriptionbilling/api/billing-forecast/v1/forecasts/7CBB3447-2532-4BD9-B0B8-9F4D41CEBE9B" data-desc="Billing forecast and revenue horizon data" onclick="fillModalPreset(this)">+ Forecasts</button>
-        </div>
-        <form id="addServiceForm" onsubmit="handleAddServiceSubmit(event)">
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label" for="modalServiceId">Service ID <span class="req">*</span></label>
-              <input type="text" id="modalServiceId" class="form-input" placeholder="e.g. products" required pattern="[A-Za-z0-9_-]+" autocomplete="off">
-              <span class="form-hint">Used as database table name</span>
-            </div>
-            <div class="form-group">
-              <label class="form-label" for="modalDisplayName">Display Name <span class="req">*</span></label>
-              <input type="text" id="modalDisplayName" class="form-input" placeholder="e.g. SAP Products" required autocomplete="off">
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="modalEndpoint">SAP Endpoint URL <span class="req">*</span></label>
-            <input type="url" id="modalEndpoint" class="form-input" placeholder="https://sandbox.api.sap.com/..." required autocomplete="off">
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="modalDescription">Description</label>
-            <input type="text" id="modalDescription" class="form-input" placeholder="Optional description">
-          </div>
-          <div class="form-group" style="margin-bottom:0">
-            <label class="checkbox-label">
-              <input type="checkbox" id="modalSyncNow" checked>
-              <span>Fetch and store data immediately after registration</span>
-            </label>
-          </div>
-        </form>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeModal('modalAddService')">Cancel</button>
-        <button type="submit" form="addServiceForm" class="btn btn-primary" id="addServiceSubmitBtn">Register Service</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Delete Confirmation Modal -->
-  <div class="modal-backdrop" id="modalDeleteConfirm">
-    <div class="modal-card modal-card-sm">
-      <div class="modal-header">
-        <div>
-          <div class="modal-title danger-text">Delete Service?</div>
-          <div class="modal-subtitle">This cannot be undone</div>
-        </div>
-        <button class="modal-close" onclick="closeModal('modalDeleteConfirm')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="delete-warning">
-          This will permanently unregister <strong id="deleteServiceNameLabel">this service</strong> and drop its database table. All synchronized records will be lost.
-        </div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" onclick="closeModal('modalDeleteConfirm')">Cancel</button>
-        <button type="button" class="btn btn-danger" id="confirmDeleteBtn" onclick="handleConfirmDelete()">Yes, Delete</button>
-      </div>
-    </div>
-  </div>
+  <!-- ══════════════ MODALS / DRAWERS ══════════════ -->
 
   <!-- Detail Drawer -->
   <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
