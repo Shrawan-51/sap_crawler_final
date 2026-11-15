@@ -190,6 +190,16 @@ public class BillServer {
                 }
 
                 serviceName = SapServiceRegistry.canonicalize(serviceName);
+                var desc = SapServiceRegistry.getDescriptor(serviceName);
+                if (desc != null && !desc.hasHardcodedPojo()) {
+                    LOGGER.info("[Data] POJO missing for '{}'. Triggering auto-creation from: {}", serviceName, desc.getDefaultEndpoint());
+                    try {
+                        SapAutoServiceManager.ensurePojo(serviceName, desc.getDefaultEndpoint());
+                    } catch (Exception e) {
+                        LOGGER.warn("[Data] Auto-creation note for '{}': {}", serviceName, e.getMessage());
+                    }
+                }
+
                 String json = DatabaseManager.getServiceData(serviceName);
                 sendJson(exchange, 200, json);
             } catch (Exception e) {
@@ -293,6 +303,25 @@ public class BillServer {
         System.out.println("[Server] Dashboard URL : http://localhost:" + activePort);
         System.out.println("[Server] Active Database: " + DatabaseManager.getDbEngineName());
         System.out.println("=============================================");
+
+        // ── 3. POJO Lifecycle: Verify & Auto-Create Missing POJOs on Startup ──
+        ensureServicePojosOnStartup();
+    }
+
+    private static void ensureServicePojosOnStartup() {
+        System.out.println("[Lifecycle] Verifying POJOs for the 7 static SAP services on startup...");
+        for (SapServiceRegistry.ServiceDescriptor desc : SapServiceRegistry.getAllDescriptors().values()) {
+            if (desc.hasHardcodedPojo()) {
+                System.out.println("[Lifecycle]  Service '" + desc.getServiceId() + "' has existing POJO. Skipping auto-creation.");
+            } else {
+                System.out.println("[Lifecycle]  Service '" + desc.getServiceId() + "' POJO missing. Auto-creating POJO from: " + desc.getDefaultEndpoint());
+                try {
+                    SapAutoServiceManager.ensurePojo(desc.getServiceId(), desc.getDefaultEndpoint());
+                } catch (Exception e) {
+                    LOGGER.warn("[Lifecycle] Could not auto-generate POJO for '{}' on startup: {}", desc.getServiceId(), e.getMessage());
+                }
+            }
+        }
     }
 
     private static void serveFile(HttpExchange exchange, String relativePath) throws IOException {

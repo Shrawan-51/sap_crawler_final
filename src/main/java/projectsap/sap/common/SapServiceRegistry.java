@@ -58,13 +58,29 @@ public class SapServiceRegistry {
         }
 
         /**
-         * Checks whether the hardcoded/compiled POJO class exists on the classpath.
+         * Checks whether the hardcoded/compiled POJO class exists on the classpath or on disk in src/main/java.
          */
         public boolean hasHardcodedPojo() {
             try {
                 Class.forName(pojoClassName);
                 return true;
             } catch (ClassNotFoundException e) {
+                String sourceFile = "src/main/java/" + pojoClassName.replace('.', '/') + ".java";
+                if (new java.io.File(sourceFile).exists()) return true;
+
+                // Also check service model directory for any generated .java files
+                String[] candidates = {
+                    serviceId.toLowerCase().replace("-", "_"),
+                    serviceId.toLowerCase().replace("_", ""),
+                    serviceId.endsWith("s") ? serviceId.substring(0, serviceId.length() - 1).toLowerCase() : serviceId.toLowerCase()
+                };
+                for (String c : candidates) {
+                    java.io.File dir = new java.io.File("src/main/java/projectsap/sap/" + c + "/model");
+                    if (dir.exists() && dir.isDirectory()) {
+                        java.io.File[] files = dir.listFiles((d, name) -> name.endsWith(".java"));
+                        if (files != null && files.length > 0) return true;
+                    }
+                }
                 return false;
             }
         }
