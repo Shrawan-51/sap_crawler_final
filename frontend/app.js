@@ -704,6 +704,7 @@ function renderDashKpis() {
 }
 
 function renderDashCharts() {
+  if (typeof Chart === 'undefined') return;
   // Destroy existing
   if (App.dashCharts.status) { App.dashCharts.status.destroy(); App.dashCharts.status = null; }
   if (App.dashCharts.volume) { App.dashCharts.volume.destroy(); App.dashCharts.volume = null; }
@@ -899,7 +900,8 @@ function renderBillsTable() {
 
   if (!data.length) {
     container.innerHTML = `<div class="empty-state"><div class="empty-state-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path></svg></div><div class="empty-state-title">${App.billsData.length ? 'No matching records' : 'No bills stored'}</div><div class="empty-state-desc">${App.billsData.length ? 'Adjust your filters.' : 'Sync bills from SAP to populate this table.'}</div>${!App.billsData.length ? '<button class="btn btn-primary" style="margin-top:12px" onclick="syncService(\'bills\',this)">Sync Bills</button>' : ''}</div>`;
-    document.getElementById('billsPagination').style.display = 'none';
+    const pag = document.getElementById('billsPagination');
+    if (pag) pag.style.display = 'none';
     return;
   }
 
@@ -922,7 +924,7 @@ function renderBillsTable() {
 
 function renderBillsPagination(total, totalPages) {
   const pag = document.getElementById('billsPagination');
-  pag.style.display = totalPages <= 1 ? 'none' : 'flex';
+  if (pag) pag.style.display = totalPages <= 1 ? 'none' : 'flex';
   if (totalPages <= 1) return;
   safeText(document.getElementById('billsPageInfo'), `Page ${App.billsPage} of ${totalPages} (${total} total)`);
   const btns = document.getElementById('billsPageBtns');
@@ -1219,6 +1221,7 @@ function renderSvcKpis(desc) {
 }
 
 function renderSvcCharts(desc) {
+  if (typeof Chart === 'undefined') return;
   if (App.svcCharts.c1) { App.svcCharts.c1.destroy(); App.svcCharts.c1 = null; }
   if (App.svcCharts.c2) { App.svcCharts.c2.destroy(); App.svcCharts.c2 = null; }
 
@@ -1338,9 +1341,6 @@ async function loadSchemaPage() {
       <td class="mono">${escHtml(s.tableName||'—')}</td>
       <td><strong>${Number(s.recordCount||0).toLocaleString()}</strong></td>
     </tr>`).join('')}
-    </tbody>
-  </table>`;
-}
     </tbody>
   </table>`;
 }
