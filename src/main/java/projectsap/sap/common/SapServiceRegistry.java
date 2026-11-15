@@ -106,7 +106,7 @@ public class SapServiceRegistry {
                 "SAP Subscription Billing - Subscriptions",
                 "https://sandbox.api.sap.com/subscriptionbilling/api/subscription/v1/subscriptions",
                 "projectsap.sap.subscription.model.Subscription",
-                "Manages customer subscription contracts and lifecycles"
+                "Customer subscription lifecycle contracts"
         ));
         registerStatic(new ServiceDescriptor(
                 SERVICE_PRODUCTS,
@@ -120,21 +120,21 @@ public class SapServiceRegistry {
                 "SAP Subscription Billing - Usage Records",
                 "https://sandbox.api.sap.com/subscriptionbilling/api/usage-record/v1/usage-records?paging=OFFSET",
                 "projectsap.sap.usagerecords.model.Usagerecords",
-                "Usage telemetry, metering consumption records, and rating feeds"
+                "Usage records and metering telemetry"
         ));
         registerStatic(new ServiceDescriptor(
                 SERVICE_ALLOWANCES,
                 "SAP Subscription Billing - Allowances",
                 "https://sandbox.api.sap.com/subscriptionbilling/api/allowance-template/v1/allowance-templates?%24count=true&pageSize=10",
                 "projectsap.sap.allowances.model.Allowances",
-                "Allowance templates and entitlement balances"
+                "Allowance template configurations"
         ));
         registerStatic(new ServiceDescriptor(
                 SERVICE_FORECASTS,
                 "SAP Subscription Billing - Forecasts",
                 "https://sandbox.api.sap.com/subscriptionbilling/api/billing-forecast/v1/forecasts/7CBB3447-2532-4BD9-B0B8-9F4D41CEBE9B",
                 "projectsap.sap.forecast.model.Forecast",
-                "Billing forecast projections and future recurring revenue horizon"
+                "Billing forecast and revenue horizon data"
         ));
         registerStatic(new ServiceDescriptor(
                 SERVICE_RATE_PLANS,
