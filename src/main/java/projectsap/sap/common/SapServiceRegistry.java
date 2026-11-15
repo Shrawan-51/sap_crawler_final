@@ -139,7 +139,7 @@ public class SapServiceRegistry {
         registerStatic(new ServiceDescriptor(
                 SERVICE_RATE_PLANS,
                 "SAP Subscription Billing - Rate Plans",
-                "https://sandbox.api.sap.com/subscriptionbilling/api/rate-plan/v1/rate-plans",
+                "https://sandbox.api.sap.com/subscriptionbilling/api/rate-plan/v2/rate-plans?%24count=true&pageSize=16&pageNumber=1",
                 "projectsap.sap.rate_plan.model.RatePlan",
                 "Rate plans, pricing models, and rating charge rules"
         ));
