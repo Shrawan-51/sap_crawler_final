@@ -50,7 +50,23 @@ public class BillServer {
         HttpServer server = null;
         int activePort = 8080;
 
-        for (int port : PREFERRED_PORTS) {
+        List<Integer> candidatePorts = new ArrayList<>();
+        String envPort = System.getenv("PORT");
+        if (envPort == null || envPort.trim().isEmpty()) {
+            envPort = System.getProperty("server.port");
+        }
+        if (envPort != null && !envPort.trim().isEmpty()) {
+            try {
+                candidatePorts.add(Integer.parseInt(envPort.trim()));
+            } catch (NumberFormatException ignored) {}
+        }
+        for (int p : PREFERRED_PORTS) {
+            if (!candidatePorts.contains(p)) {
+                candidatePorts.add(p);
+            }
+        }
+
+        for (int port : candidatePorts) {
             try {
                 server = HttpServer.create(new InetSocketAddress(port), 0);
                 activePort = port;
