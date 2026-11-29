@@ -1,0 +1,63 @@
+{
+  "openapi" : "3.0.0",
+  "info" : {
+    "title" : "SAP Usage_records Service API",
+    "version" : "1.0.0",
+    "description" : "Auto-generated OpenAPI 3.0 specification for SAP usage_records"
+  },
+  "paths" : { },
+  "components" : {
+    "schemas" : {
+      "Usage_records" : {
+        "type" : "object",
+        "properties" : {
+          "category" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string"
+          },
+          "customReferences" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object"
+            }
+          },
+          "discarded" : {
+            "type" : "boolean"
+          },
+          "endedAt" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "isAssigned" : {
+            "type" : "boolean"
+          },
+          "metricId" : {
+            "type" : "string"
+          },
+          "quantity" : {
+            "type" : "integer"
+          },
+          "startedAt" : {
+            "type" : "string"
+          },
+          "subscriptionDocumentId" : {
+            "type" : "string"
+          },
+          "subscriptionNumber" : {
+            "type" : "integer"
+          },
+          "usageRatingVariant" : {
+            "type" : "string"
+          },
+          "userTechnicalId" : {
+            "type" : "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -92,8 +92,38 @@ public class SapServiceRegistry {
             try {
                 return Class.forName(pojoClassName);
             } catch (ClassNotFoundException e) {
+                // Dynamically resolve matching generated POJO class candidates
+                String pascal = toPascalCase(serviceId);
+                String[] candidates = {
+                    "projectsap.sap." + serviceId.toLowerCase() + ".model." + pascal,
+                    "projectsap.sap." + serviceId.toLowerCase().replace("-", "_") + ".model." + pascal,
+                    "projectsap.sap." + serviceId.toLowerCase().replace("_", "") + ".model." + pascal,
+                    "projectsap.sap." + (serviceId.endsWith("s") ? serviceId.substring(0, serviceId.length() - 1) : serviceId) + ".model." + pascal
+                };
+                for (String c : candidates) {
+                    try {
+                        return Class.forName(c);
+                    } catch (ClassNotFoundException ignored) {}
+                }
                 return null;
             }
+        }
+
+        private static String toPascalCase(String s) {
+            if (s == null || s.isEmpty()) return "";
+            StringBuilder sb = new StringBuilder();
+            boolean capitalizeNext = true;
+            for (char ch : s.toCharArray()) {
+                if (ch == '_' || ch == '-') {
+                    capitalizeNext = true;
+                } else if (capitalizeNext) {
+                    sb.append(Character.toUpperCase(ch));
+                    capitalizeNext = false;
+                } else {
+                    sb.append(ch);
+                }
+            }
+            return sb.toString();
         }
     }
 

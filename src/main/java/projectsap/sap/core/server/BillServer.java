@@ -319,7 +319,13 @@ public class BillServer {
             } else {
                 json = SapApiClient.fetchFromUrl(endpoint);
                 Class<?> pojoClass = desc.getPojoClass();
-                GenericSapParser.parseList(json, pojoClass);
+                if (pojoClass != null) {
+                    try {
+                        GenericSapParser.parseList(json, pojoClass);
+                    } catch (Exception parseEx) {
+                        LOGGER.warn("[Sync] POJO parsing notice for '{}': {}", desc.getServiceId(), parseEx.getMessage());
+                    }
+                }
                 count = DatabaseManager.saveServiceData(desc.getServiceId(), json);
             }
         } else {

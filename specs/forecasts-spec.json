@@ -1,0 +1,244 @@
+{
+  "openapi" : "3.0.0",
+  "info" : {
+    "title" : "SAP Forecasts Service API",
+    "version" : "1.0.0",
+    "description" : "Auto-generated OpenAPI 3.0 specification for SAP forecasts"
+  },
+  "paths" : { },
+  "components" : {
+    "schemas" : {
+      "ForecastsMarketSalesArea" : {
+        "type" : "object",
+        "properties" : { }
+      },
+      "ForecastsMarket" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "timeZone" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "priceType" : {
+            "type" : "string"
+          },
+          "salesArea" : {
+            "$ref" : "#/components/schemas/ForecastsMarketSalesArea"
+          }
+        }
+      },
+      "ForecastsForecastsItemItemsItemMonetaryAmount" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "taxIncluded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ForecastsForecastsItemItemsItemQuantity" : {
+        "type" : "object",
+        "properties" : {
+          "value" : {
+            "type" : "number"
+          },
+          "unit" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ForecastsForecastsItemItemsItemRatingPeriod" : {
+        "type" : "object",
+        "properties" : {
+          "start" : {
+            "type" : "string"
+          },
+          "end" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ForecastsForecastsItemItemsItemAppliedSubscriptionPeriod" : {
+        "type" : "object",
+        "properties" : {
+          "start" : {
+            "type" : "string"
+          },
+          "end" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ForecastsForecastsItemItemsItemPricingElementsItemConditionValue" : {
+        "type" : "object",
+        "properties" : {
+          "amount" : {
+            "type" : "number"
+          },
+          "currency" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ForecastsForecastsItemItemsItemPricingElementsItem" : {
+        "type" : "object",
+        "properties" : {
+          "conditionType" : {
+            "type" : "string"
+          },
+          "conditionValue" : {
+            "$ref" : "#/components/schemas/ForecastsForecastsItemItemsItemPricingElementsItemConditionValue"
+          }
+        }
+      },
+      "ForecastsForecastsItemItemsItem" : {
+        "type" : "object",
+        "properties" : {
+          "itemId" : {
+            "type" : "string"
+          },
+          "metricId" : {
+            "type" : "string"
+          },
+          "ratePlanId" : {
+            "type" : "string"
+          },
+          "ratingType" : {
+            "type" : "string"
+          },
+          "billingType" : {
+            "type" : "string"
+          },
+          "monetaryAmount" : {
+            "$ref" : "#/components/schemas/ForecastsForecastsItemItemsItemMonetaryAmount"
+          },
+          "quantity" : {
+            "$ref" : "#/components/schemas/ForecastsForecastsItemItemsItemQuantity"
+          },
+          "dueAt" : {
+            "type" : "string"
+          },
+          "billingCycle" : {
+            "type" : "string"
+          },
+          "ratingPeriod" : {
+            "$ref" : "#/components/schemas/ForecastsForecastsItemItemsItemRatingPeriod"
+          },
+          "appliedSubscriptionPeriod" : {
+            "$ref" : "#/components/schemas/ForecastsForecastsItemItemsItemAppliedSubscriptionPeriod"
+          },
+          "paused" : {
+            "type" : "boolean"
+          },
+          "pricingElements" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastsForecastsItemItemsItemPricingElementsItem"
+            }
+          }
+        }
+      },
+      "ForecastsForecastsItem" : {
+        "type" : "object",
+        "properties" : {
+          "forecastId" : {
+            "type" : "string"
+          },
+          "subscriptionItemId" : {
+            "type" : "string"
+          },
+          "forecastTypeId" : {
+            "type" : "string"
+          },
+          "horizon" : {
+            "type" : "integer"
+          },
+          "horizonUnit" : {
+            "type" : "string"
+          },
+          "horizonEndDate" : {
+            "type" : "string"
+          },
+          "forecastEndDate" : {
+            "type" : "string"
+          },
+          "obsolete" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastsForecastsItemItemsItem"
+            }
+          }
+        }
+      },
+      "Forecasts" : {
+        "type" : "object",
+        "properties" : {
+          "tenantId" : {
+            "type" : "string"
+          },
+          "customerId" : {
+            "type" : "string"
+          },
+          "payerId" : {
+            "type" : "string"
+          },
+          "sequenceNumber" : {
+            "type" : "integer"
+          },
+          "subscriptionId" : {
+            "type" : "string"
+          },
+          "subscriptionDocumentId" : {
+            "type" : "string"
+          },
+          "subscriptionValidFrom" : {
+            "type" : "string"
+          },
+          "subscriptionCreatedAt" : {
+            "type" : "string"
+          },
+          "subscriptionChangedAt" : {
+            "type" : "string"
+          },
+          "subscriptionVersion" : {
+            "type" : "integer"
+          },
+          "subscriptionTimeZone" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "billingCycle" : {
+            "type" : "string"
+          },
+          "billingCycleReferenceDate" : {
+            "type" : "string"
+          },
+          "market" : {
+            "$ref" : "#/components/schemas/ForecastsMarket"
+          },
+          "forecasts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ForecastsForecastsItem"
+            }
+          }
+        }
+      }
+    }
+  }
+}

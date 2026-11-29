@@ -1,0 +1,68 @@
+{
+  "openapi" : "3.0.0",
+  "info" : {
+    "title" : "SAP Allowances Service API",
+    "version" : "1.0.0",
+    "description" : "Auto-generated OpenAPI 3.0 specification for SAP allowances"
+  },
+  "paths" : { },
+  "components" : {
+    "schemas" : {
+      "AllowancesMarketSpecificAttributesItem" : {
+        "type" : "object",
+        "properties" : {
+          "marketId" : {
+            "type" : "string"
+          },
+          "initialBalance" : {
+            "type" : "integer"
+          },
+          "expiresAfter" : {
+            "type" : "integer"
+          }
+        }
+      },
+      "Allowances" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "number" : {
+            "type" : "integer"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "published" : {
+            "type" : "boolean"
+          },
+          "technicalResourceTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "marketSpecificAttributes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AllowancesMarketSpecificAttributesItem"
+            }
+          },
+          "notificationSettings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object"
+            }
+          },
+          "createdAt" : {
+            "type" : "string"
+          },
+          "changedAt" : {
+            "type" : "string"
+          }
+        }
+      }
+    }
+  }
+}

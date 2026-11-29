@@ -74,7 +74,8 @@ public class SapAutoSyncLoop {
                             totalRecords += count;
                             LOGGER.info("[AutoSyncLoop] Service '{}' updated successfully: {} records.", serviceId, count);
                         } catch (Exception ex) {
-                            LOGGER.error("[AutoSyncLoop] Failed to sync service '{}': {}", serviceId, ex.getMessage());
+                            String errMsg = ex.getMessage() != null ? ex.getMessage() : ex.toString();
+                            LOGGER.error("[AutoSyncLoop] Failed to sync service '{}': {}", serviceId, errMsg);
                         }
                     }
 
