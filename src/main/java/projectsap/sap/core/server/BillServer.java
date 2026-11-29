@@ -9,6 +9,7 @@ import projectsap.sap.core.db.DatabaseManager;
 import projectsap.sap.common.GenericSapParser;
 import projectsap.sap.common.SapAutoServiceManager;
 import projectsap.sap.common.SapServiceRegistry;
+import projectsap.sap.core.scheduler.SapAutoSyncLoop;
 
 import java.io.*;
 import java.net.InetSocketAddress;
@@ -137,30 +138,7 @@ public class BillServer {
                     return;
                 }
 
-                String endpoint = desc.getDefaultEndpoint();
-                LOGGER.info("[Sync] Processing sync for static service '{}' ({}) from: {}", desc.getServiceId(), desc.getDisplayName(), endpoint);
-                String json;
-                int count;
-
-                // Flow: if hardcoded POJO exists, skip auto-conversion and use directly; otherwise auto-generate POJOs
-                if (desc.hasHardcodedPojo()) {
-                    LOGGER.info("[Sync] Hardcoded POJO exists for '{}' ({}). Deserializing directly without auto-conversion.",
-                            desc.getServiceId(), desc.getPojoClassName());
-                    if ("bills".equalsIgnoreCase(desc.getServiceId())) {
-                        json = SapApiClient.fetchBillsFromSAP();
-                        count = DatabaseManager.saveBills(json);
-                    } else {
-                        json = SapApiClient.fetchFromUrl(endpoint);
-                        Class<?> pojoClass = desc.getPojoClass();
-                        GenericSapParser.parseList(json, pojoClass);
-                        count = DatabaseManager.saveServiceData(desc.getServiceId(), json);
-                    }
-                } else {
-                    LOGGER.info("[Sync] Hardcoded POJO does NOT exist for '{}'. Automatically generating POJO from API response...",
-                            desc.getServiceId());
-                    SapAutoServiceManager.setupService(desc.getServiceId(), endpoint);
-                    count = (int) DatabaseManager.getServiceCount(desc.getServiceId());
-                }
+                int count = syncService(serviceName);
 
                 String tableName = DatabaseManager.resolveTableName(desc.getServiceId());
                 sendJson(exchange, 200,
@@ -306,6 +284,51 @@ public class BillServer {
 
         // ── 3. POJO Lifecycle: Verify & Auto-Create Missing POJOs on Startup ──
         ensureServicePojosOnStartup();
+
+        // ── 4. Background Auto-Sync Loop ──────────────────────────────────────
+        SapAutoSyncLoop.start();
+
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            SapAutoSyncLoop.stop();
+        }));
+    }
+
+    /**
+     * Synchronizes a single SAP service by fetching live API data and persisting it.
+     * Shared by both the /api/sync REST endpoint and the background auto-sync worker.
+     */
+    public static int syncService(String serviceName) throws Exception {
+        serviceName = SapServiceRegistry.canonicalize(serviceName);
+        var desc = SapServiceRegistry.getDescriptor(serviceName);
+        if (desc == null) {
+            throw new IllegalArgumentException("Unknown service '" + serviceName + "'. Only the 7 configured SAP Subscription Billing services are supported.");
+        }
+
+        String endpoint = desc.getDefaultEndpoint();
+        LOGGER.info("[Sync] Processing sync for static service '{}' ({}) from: {}", desc.getServiceId(), desc.getDisplayName(), endpoint);
+        String json;
+        int count;
+
+        // Flow: if hardcoded POJO exists, skip auto-conversion and use directly; otherwise auto-generate POJOs
+        if (desc.hasHardcodedPojo()) {
+            LOGGER.info("[Sync] Hardcoded POJO exists for '{}' ({}). Deserializing directly without auto-conversion.",
+                    desc.getServiceId(), desc.getPojoClassName());
+            if ("bills".equalsIgnoreCase(desc.getServiceId())) {
+                json = SapApiClient.fetchBillsFromSAP();
+                count = DatabaseManager.saveBills(json);
+            } else {
+                json = SapApiClient.fetchFromUrl(endpoint);
+                Class<?> pojoClass = desc.getPojoClass();
+                GenericSapParser.parseList(json, pojoClass);
+                count = DatabaseManager.saveServiceData(desc.getServiceId(), json);
+            }
+        } else {
+            LOGGER.info("[Sync] Hardcoded POJO does NOT exist for '{}'. Automatically generating POJO from API response...",
+                    desc.getServiceId());
+            SapAutoServiceManager.setupService(desc.getServiceId(), endpoint);
+            count = (int) DatabaseManager.getServiceCount(desc.getServiceId());
+        }
+        return count;
     }
 
     private static void ensureServicePojosOnStartup() {
